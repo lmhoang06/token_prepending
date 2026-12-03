@@ -24,7 +24,10 @@ PROMPTS = {
 }
 
 
-def load_model(name, plan, tp_start, tp_exit, dtype):
+def load_model(name, plan, tp_start, tp_exit, dtype, seed=3407):
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
     low = name.lower()
     if "llama" in low:
         cls = LlamaForCausalLM
@@ -54,7 +57,10 @@ def load_model(name, plan, tp_start, tp_exit, dtype):
             model.resize_token_embeddings(len(tok))
         emb = model.get_input_embeddings()
         with torch.no_grad():
-            emb.weight[pst_id] = torch.randn(emb.weight.shape[1], device=emb.weight.device)
+            g = torch.Generator(device="cpu").manual_seed(seed)
+            emb.weight[pst_id] = torch.randn(
+                emb.weight.shape[1], generator=g, dtype=emb.weight.dtype
+            ).to(emb.weight.device)
         model.model.pst_token_id = pst_id
     model.eval()
     return model, tok
@@ -115,6 +121,7 @@ def main():
     ap.add_argument("--tp_starting_index", type=int, default=1)
     ap.add_argument("--tp_exiting_index", type=int, default=7)
     ap.add_argument("--torch_dtype", choices=list(DTYPES), default="float16")
+    ap.add_argument("--seed", type=int, default=3407)
     ap.add_argument("--batch_size", type=int, default=16)
     ap.add_argument("--dataset", required=True, help="HF dataset id or path to .csv")
     ap.add_argument("--subset", default=None)
@@ -138,7 +145,7 @@ def main():
     s1, s2, gold = ds[args.sent1_col], ds[args.sent2_col], [float(x) for x in ds[args.score_col]]
 
     model, tok = load_model(args.model_name_or_path, args.plan, args.tp_starting_index,
-                            args.tp_exiting_index, args.torch_dtype)
+                            args.tp_exiting_index, args.torch_dtype, seed=args.seed)
     kw = dict(plan=args.plan, prompt_method=args.prompt_method,
               output_layer=args.output_layer, batch_size=args.batch_size)
     e1 = encode_sentences(model, tok, s1, **kw)

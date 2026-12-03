@@ -149,3 +149,6 @@ SentEval/data/downstream/*.tar
 
 # Local results
 results/
+!/results/
+/results/**
+!/results/sts_reproduce.txt

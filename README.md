@@ -1,173 +1,140 @@
-# Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs
+# Token Prepending — Đồ án NLP (CS221)
 
-<div align="center">
+Đồ án triển khai, tái lập (Reproduction) và mở rộng đánh giá (External Evaluation) cho bài báo **Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs** (Yuchen Fu et al., ACL 2025).
 
-[![Paper](https://img.shields.io/badge/Paper-arXiv-red.svg)](https://arxiv.org/abs/2412.11556)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.9+-green.svg)](https://python.org)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-orange.svg)](https://pytorch.org)
+## 1. Tài nguyên & Tham chiếu (Links & References)
 
-**Official Repository for ACL 2025 Paper**
+| Tài nguyên | Liên kết |
+| --- | --- |
+| **Paper (ACL Anthology)** | https://aclanthology.org/2025.acl-long.159/ |
+| **Paper (arXiv)** | https://arxiv.org/abs/2412.11556 |
+| **GitHub gốc của tác giả** | https://github.com/fuyuchenIfyw/token_prepending |
+| **GitHub của nhóm (Fork)** | https://github.com/lmhoang06/token_prepending |
+| **Pretrained Model** | [`Qwen/Qwen2-7B`](https://huggingface.co/Qwen/Qwen2-7B) |
+| **SentEval Benchmark** | [`princeton-nlp/datasets-for-simcse`](https://huggingface.co/datasets/princeton-nlp/datasets-for-simcse/resolve/main/senteval.tar) |
+| **External Dataset 1 (STS22-en)** | [`mteb/sts22-crosslingual-sts`](https://huggingface.co/datasets/mteb/sts22-crosslingual-sts) (`subset=en`, `split=test`, 197 cặp) |
+| **External Dataset 2 (SemRel-eng)** | [`SemRel/SemRel2024`](https://huggingface.co/datasets/SemRel/SemRel2024) (`subset=eng`, `split=test`, 2.600 cặp) |
+| **External Dataset 3 (STS17-en)** | [`mteb/sts17-crosslingual-sts`](https://huggingface.co/datasets/mteb/sts17-crosslingual-sts) (`subset=en-en`, `split=test`, 250 cặp) |
 
-*A plug-and-play, training-free technique to enhance sentence embeddings from Large Language Models*
-
-</div>
-
-## 📖 Abstract
-
-Extracting sentence embeddings from large language models (LLMs) is a promising direction, as LLMs have demonstrated stronger semantic understanding capabilities. Previous studies typically focus on prompt engineering to elicit sentence embeddings from LLMs by prompting the model to encode sentence information into the embedding of the last token. However, LLMs are mostly decoder-only models with causal attention and the earlier tokens in the sentence cannot attend to the latter tokens, resulting in biased encoding of sentence information and cascading effects on the final decoded token. 
-
-To this end, we propose a novel **Token Prepending (TP)** technique that prepends each layer's decoded sentence embedding to the beginning of the sentence in the next layer's input, allowing earlier tokens to attend to the complete sentence information under the causal attention mechanism. The proposed TP technique is a plug-and-play and training-free technique, which means it can be seamlessly integrated with various prompt-based sentence embedding methods and autoregressive LLMs.
-
-## 🚀 Key Features
-
-- **🔧 Training-Free**: No additional training required, works out-of-the-box
-- **🔌 Plug-and-Play**: Compatible with various LLMs and prompt methods
-- **📈 Performance Boost**: Significant improvements on STS and Transfer tasks
-- **⚡ Efficient**: Negligible additional inference cost
-- **🎛️ Configurable**: YAML-based configuration system for easy experimentation
-
-## 📋 Requirements
-
-- Python 3.9+
-- PyTorch 2.0+
-- CUDA (recommended for GPU acceleration)
-
-## 🛠️ Installation
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/fuyuchenIfyw/token_prepending.git
-cd token_prepending
-```
- 
-### 2. Create Environment
-```bash
-conda create -n tp python=3.9
-conda activate tp
-```
-
-### 3. Install Dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Download SentEval Data
-```bash
-cd SentEval/data/downstream/
-bash download_dataset.sh
-cd -
-```
-
-## ⚙️ Configuration System
-
-We provide a flexible YAML-based configuration system for managing different model settings and hyperparameters.
-
-
-### Example Configuration (`config.yaml`)
-
-```yaml
-# Default configuration
-default_config: llama-2-7b
-
-# GPU settings
-gpu_config:
-  cuda_visible_devices: "0,1"
-
-# Model configurations
-models:
-  # Llama-2-7b with Token Prepending
-  llama-2-7b-tp:
-    model_name_or_path: "/path/to/Llama-2-7b-hf"
-    use_which_plan: tp          # Enable Token Prepending
-    output_layer: 27            # Use 27th layer
-    tp_starting_index: 1        # TP starting layer
-    tp_exiting_index: 7         # TP ending layer
-    batch_size: 16
-    mode: test
-    task_set: sts
-    prompt_method: prompteol
-  
-  # Llama-2-7b vanilla (baseline)
-  llama-2-7b:
-    model_name_or_path: "/path/to/Llama-2-7b-hf"
-    use_which_plan: vanilla     # Standard approach
-    output_layer: -1            # Use last layer
-    tp_starting_index: 0        # Not used in vanilla mode
-    tp_exiting_index: 0         # Not used in vanilla mode
-    batch_size: 16
-    mode: test
-    task_set: sts
-    prompt_method: prompteol
-```
-
-## 🎯 Usage
-
-```bash
-# Run with Token Prepending
-bash run.sh llama-2-7b-tp
-
-# Run vanilla baseline
-bash run.sh llama-2-7b
-
-# Use custom configuration file
-bash run.sh qwen2-7b-tp config.yaml
-```
-
-
-## 📊 Supported Models
-
-The following table lists all pretrained models used in our paper and their corresponding Hugging Face download paths:
-
-<div align="center">
-
-| 🤖 Model Family | 📏 Model Size | 🔗 Hugging Face Path | 📥 Direct Link |
-|:---------------:|:-------------:|:---------------------|:---------------:|
-| **Llama-2** | 7B | `meta-llama/Llama-2-7b-hf` | [![HF](https://img.shields.io/badge/🤗-Hugging%20Face-yellow)](https://huggingface.co/meta-llama/Llama-2-7b-hf) |
-| **Llama-2** | 13B | `meta-llama/Llama-2-13b-hf` | [![HF](https://img.shields.io/badge/🤗-Hugging%20Face-yellow)](https://huggingface.co/meta-llama/Llama-2-13b-hf) |
-| **Llama-3** | 8B | `meta-llama/Meta-Llama-3-8B` | [![HF](https://img.shields.io/badge/🤗-Hugging%20Face-yellow)](https://huggingface.co/meta-llama/Meta-Llama-3-8B) |
-| **Qwen2** | 7B | `Qwen/Qwen2-7B` | [![HF](https://img.shields.io/badge/🤗-Hugging%20Face-yellow)](https://huggingface.co/Qwen/Qwen2-7B) |
-| **Gemma2** | 9B | `google/gemma-2-9b` | [![HF](https://img.shields.io/badge/🤗-Hugging%20Face-yellow)](https://huggingface.co/google/gemma-2-9b) |
-
-</div>
-
-
-
-## 📝 Citation
-
-If you find this work useful, please cite our paper:
-
-```bibtex
-@article{fu2024token,
-  title={Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs},
-  author={Fu, Yuchen and Cheng, Zifeng and Jiang, Zhiwei and Wang, Zhonghui and Yin, Yafeng and Li, Zhengliang and Gu, Qing},
-  journal={arXiv preprint arXiv:2412.11556},
-  year={2024}
-}
-```
-
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-
-
-## 📧 Contact
-
-For questions or issues, please:
-- Open an issue on GitHub
-- Contact the authors via email
-- Check our [paper](https://arxiv.org/abs/2412.11556) for more details
-
-
+### Thư viện sử dụng
+- **Core DL / LLM:** `torch` (CUDA), `transformers==4.46.3`, `accelerate`, `sentencepiece`
+- **Data & Evaluation:** `datasets`, `scipy`, `scikit-learn`, `numpy`, `pandas`
+- **CLI / Logging:** `pyyaml`, `prettytable`, `colorama`, `tqdm`
 
 ---
 
-<div align="center">
+## 2. Cấu trúc Repository & Quy trình thực nghiệm
 
-**[Paper](https://arxiv.org/abs/2412.11556) | [Code](https://github.com/your-username/token_prepending) | [Issues](https://github.com/your-username/token_prepending/issues)**
+| Thành phần | Vai trò |
+| --- | --- |
+| [`senllm/`](senllm/) | Triển khai Token Prepending cho Llama, Qwen2, Gemma2 (`pst_token_id` động thay cho ID hardcode). |
+| [`evaluate.py`](evaluate.py) | Chạy Reproduction trên SentEval (`STS12–16`, `STSBenchmark`, `SICKRelatedness`, `Transfer`), hỗ trợ `--torch_dtype`, `--seed`, `--results_file`. |
+| [`config.yaml`](config.yaml) | Cấu hình tham số mẫu cho từng backbone. |
+| [`scripts/eval_external.py`](scripts/eval_external.py) | Wrapper mã hoá câu (`encode_sentences`) và đánh giá Spearman × 100 trên dataset ngoài paper; hỗ trợ `--seed`, auto-split batch khi OOM. |
+| [`notebooks/run_reproduce.ipynb`](notebooks/run_reproduce.ipynb) | Notebook Colab/Kaggle chạy Reproduction 7 bộ STS và so sánh với Table 2 của paper. |
+| [`results/sts_reproduce.txt`](results/sts_reproduce.txt) | Kết quả Reproduction chính thức trên 7 bộ STS (`Qwen2-7B`, `seed=3407`). |
 
-*Made with ❤️ for the NLP research community*
+### Tóm tắt cơ chế & Các chỉnh sửa kỹ thuật từ code gốc
+- **Cơ chế:** Chèn `<PST>` trước câu đầu vào (`Initial TP`); từ tầng `tp_starting_index` (`1`) đến `tp_exiting_index - 1` (`5`), ghi đè hidden state tại `<PST>` bằng embedding của token cuối prompt ở tầng trước (`Intermediate TP`). Đọc embedding câu ở token cuối tại `output_layer` (`-1` cho Vanilla, `-2` cho Early-Exit).
+- **Chỉnh sửa để chạy tái lập trên Colab/Kaggle (1×T4 / 2×T4):**
+  1. Truyền động `pst_token_id` thay cho ID hardcode (`151646` / `32000` / `256000`) và bỏ `first_token_indices` (dead code).
+  2. Thêm `--torch_dtype` (`float16`), bỏ qua `lm_head` bằng cách gọi `model.model(..., use_cache=False)` và không thu nhỏ vocab đã pad khi gặp CPU offload.
+  3. Ép embedding đầu ra sang `float32` trước khi đưa vào `SentEval` để tránh tràn số `float16` trên `Qwen2-7B`.
+  4. Thống nhất khởi tạo `<PST>` bằng CPU Generator (`torch.Generator(device="cpu").manual_seed(seed)`, mặc định `seed=3407`).
 
-</div>
+---
+
+## 3. Hướng dẫn Cài đặt & Chạy lại (Reproducibility)
+
+### Bước 1: Clone repo và cài đặt môi trường (Colab / Kaggle GPU)
+> Không dùng `requirements.txt` gốc trên Python 3.10+ vì pin cứng các bản cũ (`numpy==1.21.6`, `pandas==1.1.5`). Dùng PyTorch CUDA sẵn có của Colab/Kaggle và cài các gói sau:
+
+```bash
+git clone https://github.com/lmhoang06/token_prepending.git
+cd token_prepending
+pip install -q transformers==4.46.3 accelerate prettytable colorama pyyaml scipy scikit-learn tqdm datasets sentencepiece
+```
+
+### Bước 2: Tải dữ liệu SentEval (cho phần Reproduction)
+```bash
+cd SentEval/data/downstream
+bash download_dataset.sh
+cd ../../..
+```
+
+### Bước 3: Chạy Reproduction (7 bộ STS — `Qwen/Qwen2-7B`, FP16, Pretended CoT, `seed=3407`)
+```bash
+# Baseline Vanilla (output_layer = -1)
+python evaluate.py --model_name_or_path Qwen/Qwen2-7B --task_set sts --mode test \
+  --prompt_method cot --use_which_plan vanilla --output_layer -1 \
+  --torch_dtype float16 --seed 3407 --results_file results/sts_reproduce.txt
+
+# Token Prepending + Early-Exit (k in [1, 6), output_layer = -2)
+python evaluate.py --model_name_or_path Qwen/Qwen2-7B --task_set sts --mode test \
+  --prompt_method cot --use_which_plan tp --output_layer -2 \
+  --tp_starting_index 1 --tp_exiting_index 6 \
+  --torch_dtype float16 --seed 3407 --results_file results/sts_reproduce.txt
+```
+Hoặc chạy trực tiếp notebook [`notebooks/run_reproduce.ipynb`](notebooks/run_reproduce.ipynb) trên Colab/Kaggle.
+
+### Bước 4: Chạy đánh giá trên Dataset ngoài paper
+```bash
+# Ví dụ chạy SemRel/SemRel2024 (eng) với TP (-2)
+python scripts/eval_external.py --model_name_or_path Qwen/Qwen2-7B \
+  --dataset SemRel/SemRel2024 --subset eng --split test \
+  --sent1_col sentence1 --sent2_col sentence2 --score_col label \
+  --plan tp --output_layer -2 --tp_starting_index 1 --tp_exiting_index 6 \
+  --prompt_method cot --torch_dtype float16 --seed 3407 \
+  --results_file results/external.csv
+```
+*(Với `mteb/sts22-crosslingual-sts` dùng `--subset en --score_col score`; với `mteb/sts17-crosslingual-sts` dùng `--subset en-en --score_col score`.)*
+
+---
+
+## 4. Định dạng Dữ liệu Đầu vào & Đầu ra (Input / Output Format)
+
+### Input Format
+1. **Reproduction (SentEval STS):** Đọc từ `SentEval/data/downstream/STS/` gồm cặp file cho mỗi task:
+   - `STS.input.<task>.txt`: mỗi dòng là 2 câu cách nhau bởi ký tự Tab (`sentence1\tsentence2`).
+   - `STS.gs.<task>.txt`: mỗi dòng là 1 số thực (điểm tương đồng ngữ nghĩa chuẩn, ví dụ `0.0`–`5.0`).
+2. **External Evaluation (`scripts/eval_external.py`):** Nhận HuggingFace dataset ID hoặc file `.csv` cục bộ gồm 3 cột: `sent1_col` (string), `sent2_col` (string), `score_col` (float).
+3. **Prompt chuẩn hoá đầu vào model (`cot`):**
+   - Vanilla: `After thinking step by step , this sentence : "<sent>" means in one word:"`
+   - TP: `After thinking step by step , this sentence : <PST> "<sent>" means in one word:"`
+
+### Output Format
+1. **Reproduction ([`results/sts_reproduce.txt`](results/sts_reproduce.txt)):** File text phân tách bằng dấu cách, mỗi dòng gồm 11 trường:
+   `<model_name> <coeff> <tp_start> <STS12> <STS13> <STS14> <STS15> <STS16> <STS-B> <SICK-R> <Avg.>`
+   (Độ đo: Spearman's rank correlation × 100).
+2. **External Evaluation (`--results_file` CSV):** Mỗi lượt chạy ghi thêm 1 dòng gồm:
+   `model, dataset, subset, split, plan, prompt, output_layer, tp_start, tp_exit, dtype, n, spearman_x100`.
+
+---
+
+## 5. Kết quả thực nghiệm chính
+
+### Reproduction trên 7 bộ STS (`Qwen/Qwen2-7B`, Pretended CoT, FP16, `seed=3407`)
+
+| Cấu hình | STS12 | STS13 | STS14 | STS15 | STS16 | STS-B | SICK-R | **Avg.** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paper Vanilla (Table 2) | 61.64 | 78.24 | 70.14 | 74.44 | 76.63 | 76.22 | 73.30 | **72.94** |
+| **Reproduce Vanilla** | 62.77 | 78.78 | 68.76 | 76.83 | 77.50 | 74.36 | 72.53 | **73.08** |
+| Paper TP (Table 2) | 65.02 | 79.50 | 71.64 | 77.94 | 79.15 | 78.47 | 74.05 | **75.11** |
+| **Reproduce TP** | 65.00 | 79.56 | 71.77 | 78.04 | 79.18 | 78.52 | 74.17 | **75.18** |
+
+> Kết quả TP tái lập khớp sát Table 2 của paper (`Avg. = 75.18` so với `75.11`, chênh lệch chỉ `+0.07`). Chi tiết đánh giá mở rộng trên 3 dataset ngoài paper được thực hiện ở nhánh `feature/external-evaluation` (PR #1).
+
+---
+
+## 6. Citation & License
+
+```bibtex
+@inproceedings{fu-etal-2025-token,
+  title={Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs},
+  author={Fu, Yuchen and Cheng, Zifeng and Jiang, Zhiwei and Wang, Zhonghui and Yin, Yafeng and Li, Zhengliang and Gu, Qing},
+  booktitle={Proceedings of ACL 2025},
+  pages={3168--3181},
+  year={2025}
+}
+```
+Mã nguồn kế thừa từ [fuyuchenIfyw/token_prepending](https://github.com/fuyuchenIfyw/token_prepending) theo giấy phép [MIT License](LICENSE).

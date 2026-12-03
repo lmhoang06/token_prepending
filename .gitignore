@@ -152,3 +152,8 @@ results/
 !/results/
 /results/**
 !/results/sts_reproduce.txt
+!/results/external_evaluation/
+!/results/external_evaluation/external_full.csv
+!/results/external_evaluation/summary_full.json
+!/results/external_evaluation/dataset_audit.json
+!/results/external_evaluation/evaluation_full.log

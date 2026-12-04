@@ -578,7 +578,7 @@ def tp_hook_context(
                                 )
                                 attn_mask = causal.unsqueeze(0).unsqueeze(0).expand(bsz, 1, seq_len, seq_len).clone()
                             else:
-                                attn_mask = attn_mask.clone()
+                                attn_mask = attn_mask.to(hs.device).clone()
                             # Mask key positions of <PST> so later tokens cannot attend to it,
                             # while keeping self-attention on <PST> diagonal finite to avoid NaN softmax.
                             key_block = mask[:, None, None, :].expand(bsz, 1, seq_len, seq_len)

@@ -124,3 +124,17 @@ Hoặc chạy một lệnh duy nhất: `bash analysis/run_all.sh` (hoặc mở `
 ## 6. Ghi chú phương pháp luận (cho Slide)
 - **Tính tất định (Deterministic):** Token Prepending là phương pháp *training-free*. Nguồn ngẫu nhiên duy nhất là vector khởi tạo cho token `<PST>`, đã được cố định bằng CPU generator (`--seed 3407`). Vì vậy, khoảng tin cậy Bootstrap 95% phản ánh độ bất định do **cỡ mẫu cặp câu** của tập test, không phải phương sai huấn luyện.
 - **Lưu ý cỡ mẫu `STS22-en`:** Tập `STS22-en` chỉ có **197 cặp câu** (và 43.62% prompt duy nhất bị truncation ở `max_length=512`), nên khoảng tin cậy 95% trên `STS22-en` sẽ rộng hơn đáng kể so với `STS-B` ($n=1{,}379$), `SemRel-eng` ($n=2{,}600$) hay `SICK-R` ($n=4{,}927$).
+
+---
+
+## 7. Known issues (từ đợt chạy Kaggle 2×T4 đầu tiên)
+1. **`pst_variants` chưa xuất bảng trong đợt chạy đầu (`ablation_pst_variants.{csv,md}` & `fig5_pst_ablations`):**
+   - Trong lần chạy đầu trên Kaggle 2×T4, 10/12 biến thể đã chạy xong nhưng biến thể `drop_after_tp` bị lỗi device mismatch (`cuda:0` vs `cuda:1` tại `attn_mask.masked_fill(...)` trong `analysis/utils.py`).
+   - Lỗi đã được sửa (`attn_mask = attn_mask.to(hs.device).clone()`). Khi chạy lại `python -m analysis.ablation --mode pst_variants --resume` trên Kaggle 2×T4 (nếu còn cache sẽ tái dùng 10/12 biến thể đầu), bảng và `fig5_pst_ablations` sẽ được xuất đầy đủ.
+2. **Chênh lệch trên `STS22-en` giữa `analysis/ablation.py --mode external_cache` và `scripts/eval_external.py` (Thành viên C):**
+   - `scripts/eval_external.py` (giữ nguyên ký tự xuống dòng `\n\n` thô và cắt prefix chung) cho `STS22-en`: `Vanilla(-1)=44.27 → TP(-2)=40.82` ($\Delta_{\text{total}} = -3.45$).
+   - `analysis/ablation.py --mode external_cache` (chuẩn hóa khoảng trắng qua `" ".join(text.split())` trước khi tokenize) cho `STS22-en`: `Vanilla(-1)=46.19 → TP(-2)=56.37` ($\Delta_{\text{total}} = +10.18$, 95% Bootstrap CI rộng `15.5` điểm; `TP vs Vanilla` cùng layer chứa 0). Trong khi đó `SemRel-eng` khớp `0.00` và `STS17-en` khớp `0.01`.
+   - Vì `STS22-en` vừa có cỡ mẫu nhỏ ($n=197$) vừa nhạy cảm mạnh với tiền xử lý xuống dòng ở văn bản dài, **kết quả `STS22-en` được đánh dấu là *chưa kết luận (inconclusive)*** trên cả `fig1_ablation_2x2` và `fig4_delta_by_dataset`.
+3. **`pivot_analysis.py` (Section 5.9 / Figure 5, tùy chọn) chưa chạy:**
+   - Cell Pha 5 trong `kaggle_analysis.ipynb` để `RUN_PIVOT = False` nên chưa có `pivot_spearman_by_layer.{csv,md}` và `fig7_pivot_spearman`. Có thể chạy bổ sung bất cứ lúc nào (~3–4 phút trên 2×T4).
+

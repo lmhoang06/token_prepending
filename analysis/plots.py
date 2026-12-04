@@ -97,7 +97,8 @@ def plot_ablation_2x2(tables_dir: Path, figures_dir: Path) -> List[str]:
     if ext_path.exists():
         df_ext = pd.read_csv(ext_path)
         for _, row in df_ext.iterrows():
-            panels.append((f"{row['dataset']} ({row['prompt']})", row))
+            ds_label = f"{row['dataset']}*" if row["dataset"] == "STS22-en" else str(row["dataset"])
+            panels.append((f"{ds_label} ({row['prompt']})", row))
 
     if not panels:
         return generated
@@ -111,7 +112,9 @@ def plot_ablation_2x2(tables_dir: Path, figures_dir: Path) -> List[str]:
 
     x = np.arange(len(labels))
     w = 0.19
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(13, 2.2 * len(labels) + 5), 5.4), gridspec_kw={"width_ratios": [1.35, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(max(14, 2.3 * len(labels) + 5), 5.8), gridspec_kw={"width_ratios": [1.35, 1.0]}
+    )
 
     bars1 = ax1.bar(x - 1.5 * w, v1, w, label="Vanilla (L28 / -1)", color=PALETTE["vanilla_last"])
     bars2 = ax1.bar(x - 0.5 * w, v2, w, label="Vanilla + EE (L27 / -2)", color=PALETTE["vanilla_ee"])
@@ -127,8 +130,8 @@ def plot_ablation_2x2(tables_dir: Path, figures_dir: Path) -> List[str]:
     ax1.set_xticklabels(labels, rotation=18, ha="right")
     ax1.set_ylabel("Spearman Correlation (×100)")
     ax1.set_title("2×2 Ablation: Token Prepending vs Early-Exit")
-    ax1.set_ylim(min(min(v1 + v2 + t1 + t2) - 8, 30), max(v1 + v2 + t1 + t2) + 8)
-    ax1.legend(loc="lower right", frameon=True)
+    ax1.set_ylim(min(min(v1 + v2 + t1 + t2) - 8, 30), max(v1 + v2 + t1 + t2) + 9)
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, frameon=True)
 
     # 1B: Decomposition (Δ_TP, Δ_EE, Interaction)
     d_tp = [float(p[1]["delta_tp_only"]) for p in panels]
@@ -143,9 +146,19 @@ def plot_ablation_2x2(tables_dir: Path, figures_dir: Path) -> List[str]:
     ax2.set_xticklabels(labels, rotation=18, ha="right")
     ax2.set_ylabel("Δ Spearman (×100)")
     ax2.set_title("Effect Decomposition (Main Effects & Synergy)")
-    ax2.legend(loc="best", frameon=True)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=1, frameon=True)
 
     fig.suptitle("Qwen2-7B Ablation Study: Contributions of Token Prepending & Early-Exit", y=1.02)
+    fig.text(
+        0.5,
+        -0.08,
+        "*STS22-en (n=197, Member C raw newlines: Δ_total = −3.45) is preprocessing-sensitive & small-sample; see Fig. 4 & README (inconclusive).",
+        ha="center",
+        fontsize=9.5,
+        style="italic",
+        color="#475569",
+    )
+    fig.subplots_adjust(wspace=0.26, bottom=0.26)
     save_fig(fig, figures_dir, "fig1_ablation_2x2")
     generated.append("fig1_ablation_2x2")
     return generated
@@ -181,7 +194,7 @@ def plot_sweep_k_and_start(tables_dir: Path, figures_dir: Path) -> List[str]:
     ax_k.set_xlabel("tp_exiting_index (0-based) / 1-based Exit Layer")
     ax_k.set_ylabel("Spearman Correlation (×100)")
     ax_k.set_title("Effect of TP End Layer k (tp_start = 1)")
-    ax_k.legend(loc="best", frameon=True)
+    ax_k.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, frameon=True)
 
     if has_start:
         df_st = pd.read_csv(st_path)
@@ -197,9 +210,10 @@ def plot_sweep_k_and_start(tables_dir: Path, figures_dir: Path) -> List[str]:
         ax_s.set_xlabel("tp_starting_index (0-based) / 1-based First TP Layer")
         ax_s.set_ylabel("Spearman Correlation (×100)")
         ax_s.set_title("Effect of TP Start Layer (tp_exit = 6)")
-        ax_s.legend(loc="best", frameon=True)
+        ax_s.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, frameon=True)
 
     fig.suptitle("Intermediate TP Scope Sensitivity (Reproducing Paper Figure 4c Trend)", y=1.02)
+    fig.subplots_adjust(wspace=0.25, bottom=0.24)
     save_fig(fig, figures_dir, "fig2_sweep_k_start")
     return ["fig2_sweep_k_start"]
 
@@ -253,13 +267,20 @@ def plot_delta_by_dataset(tables_dir: Path, figures_dir: Path) -> List[str]:
         if sub.empty:
             sub = df_s[df_s["comparison"] == "TP(-2) vs Vanilla(-2)"]
         for _, r in sub.iterrows():
+            is_sts22 = str(r["dataset"]) == "STS22-en"
+            ds_label = (
+                f"STS22-en* (n={int(r['n_pairs'])}, inconclusive)"
+                if is_sts22
+                else f"{r['dataset']} (n={int(r['n_pairs'])})"
+            )
             rows.append(
                 {
-                    "dataset": f"{r['dataset']} (n={int(r['n_pairs'])})",
+                    "dataset": ds_label,
                     "delta": float(r["delta"]),
                     "err_low": float(r["delta"] - r["ci_low"]),
                     "err_high": float(r["ci_high"] - r["delta"]),
                     "has_ci": True,
+                    "inconclusive": is_sts22,
                 }
             )
     else:
@@ -274,6 +295,7 @@ def plot_delta_by_dataset(tables_dir: Path, figures_dir: Path) -> List[str]:
                         "err_low": 0.0,
                         "err_high": 0.0,
                         "has_ci": False,
+                        "inconclusive": False,
                     }
                 )
         ext = load_external_results()
@@ -284,13 +306,15 @@ def plot_delta_by_dataset(tables_dir: Path, figures_dir: Path) -> List[str]:
                 t2 = sub[(sub["plan"] == "tp") & (sub["output_layer"] == -2)]["spearman_x100"]
                 if len(v1) == 1 and len(t2) == 1:
                     n = int(sub["n"].iloc[0])
+                    is_sts22 = ds == "STS22-en"
                     rows.append(
                         {
-                            "dataset": f"{ds} (n={n})",
+                            "dataset": f"{ds}* (n={n}, inconclusive)" if is_sts22 else f"{ds} (n={n})",
                             "delta": float(t2.iloc[0] - v1.iloc[0]),
                             "err_low": 0.0,
                             "err_high": 0.0,
                             "has_ci": False,
+                            "inconclusive": is_sts22,
                         }
                     )
 
@@ -299,10 +323,17 @@ def plot_delta_by_dataset(tables_dir: Path, figures_dir: Path) -> List[str]:
 
     df = pd.DataFrame(rows).sort_values("delta", ascending=True)
     y = np.arange(len(df))
-    colors = [PALETTE["pos"] if d >= 0 else PALETTE["neg"] for d in df["delta"]]
+    colors = [
+        "#94A3B8" if inc else (PALETTE["pos"] if d >= 0 else PALETTE["neg"])
+        for d, inc in zip(df["delta"], df["inconclusive"])
+    ]
 
-    fig, ax = plt.subplots(figsize=(9.5, max(4.8, 0.52 * len(df) + 1.5)))
-    ax.barh(y, df["delta"], color=colors, height=0.62, alpha=0.9)
+    fig, ax = plt.subplots(figsize=(10.8, max(5.2, 0.54 * len(df) + 1.8)))
+    bars = ax.barh(y, df["delta"], color=colors, height=0.62, alpha=0.92)
+    for bar, inc in zip(bars, df["inconclusive"]):
+        if inc:
+            bar.set_hatch("//")
+            bar.set_edgecolor("#475569")
     if df["has_ci"].any():
         ax.errorbar(
             df["delta"],
@@ -315,16 +346,32 @@ def plot_delta_by_dataset(tables_dir: Path, figures_dir: Path) -> List[str]:
         )
     ax.axvline(0, color="#111827", linewidth=1.1)
 
+    max_right = float((df["delta"] + df["err_high"]).max())
+    min_left = float((df["delta"] - df["err_low"]).min())
+    span = max(max_right - min_left, 1.0)
+    ax.set_xlim(min(min_left - 0.14 * span, -1.0), max_right + 0.24 * span)
+
     for yi, (_, r) in enumerate(df.iterrows()):
         d = r["delta"]
-        offset = (r["err_high"] + 0.25) if d >= 0 else -(r["err_low"] + 0.25)
-        ax.text(d + offset, yi, f"{d:+.2f}", va="center", ha="left" if d >= 0 else "right", fontsize=10.5, fontweight="bold")
+        offset = (r["err_high"] + 0.02 * span) if d >= 0 else -(r["err_low"] + 0.02 * span)
+        lbl = f"{d:+.2f} (norm*)" if r["inconclusive"] and r["has_ci"] else f"{d:+.2f}"
+        ax.text(d + offset, yi, lbl, va="center", ha="left" if d >= 0 else "right", fontsize=10.5, fontweight="bold")
 
     ax.set_yticks(y)
     ax.set_yticklabels(df["dataset"])
     ax.set_xlabel("Δ Spearman (×100): TP + EE (L27) − Vanilla (L28)")
     title_suffix = "with 95% Paired Bootstrap CI" if df["has_ci"].any() else "(Point Estimates from Existing Results)"
     ax.set_title(f"Per-Dataset Performance Gain/Drop {title_suffix}")
+    if df["inconclusive"].any():
+        fig.text(
+            0.5,
+            -0.02,
+            "*STS22-en (n=197) is inconclusive: Member D whitespace-normalized = +10.18 (CI width 15.5) vs Member C raw newlines = −3.45.",
+            ha="center",
+            fontsize=9.5,
+            style="italic",
+            color="#475569",
+        )
     save_fig(fig, figures_dir, "fig4_delta_by_dataset")
     return ["fig4_delta_by_dataset"]
 
@@ -380,27 +427,51 @@ def plot_error_subgroups(tables_dir: Path, figures_dir: Path) -> List[str]:
         n_feat = len(features)
         cols = 3
         rows = int(np.ceil(n_feat / cols))
-        fig, axes = plt.subplots(rows, cols, figsize=(15, 4.3 * rows))
+        fig, axes = plt.subplots(rows, cols, figsize=(18.5, 4.9 * rows))
         axes_flat = np.atleast_1d(axes).ravel()
+        dropped_nan: List[str] = []
 
         for ax, feat in zip(axes_flat, features):
-            fsub = sub[sub["feature"] == feat]
+            fsub_raw = sub[sub["feature"] == feat]
+            nan_rows = fsub_raw[fsub_raw["delta_spearman"].isna()]
+            for _, nr in nan_rows.iterrows():
+                dropped_nan.append(f"{nr['subgroup']} (n={int(nr['n_pairs'])})")
+            fsub = fsub_raw[fsub_raw["delta_spearman"].notna()].copy()
+            if fsub.empty:
+                ax.axis("off")
+                continue
             y = np.arange(len(fsub))
-            vals = fsub["delta_spearman"].fillna(0.0).to_numpy()
+            vals = fsub["delta_spearman"].to_numpy(dtype=float)
             bar_colors = [PALETTE["pos"] if v >= 0 else PALETTE["neg"] for v in vals]
-            ax.barh(y, vals, color=bar_colors, height=0.58)
+            ax.barh(y, vals, color=bar_colors, height=0.55)
             ax.axvline(0, color="#111827", linewidth=1.0)
             ax.set_yticks(y)
             ax.set_yticklabels([f"{s}\n(n={int(n)})" for s, n in zip(fsub["subgroup"], fsub["n_pairs"])], fontsize=9.5)
-            ax.set_xlabel("Δ Spearman (TP − Vanilla)")
-            ax.set_title(feat.replace("_", " ").title())
+            ax.set_xlabel("Δ Spearman (TP − Vanilla)", fontsize=10.5)
+            ax.set_title(feat.replace("_", " ").title(), pad=10)
+
+            lo, hi = float(min(0.0, vals.min())), float(max(0.0, vals.max()))
+            span = max(hi - lo, 1.0)
+            ax.set_xlim(lo - 0.28 * span if lo < 0 else -0.05 * span, hi + 0.28 * span if hi > 0 else 0.05 * span)
+            pad = 0.03 * span
             for yi, v in enumerate(vals):
-                ax.text(v + (0.15 if v >= 0 else -0.15), yi, f"{v:+.2f}", va="center", ha="left" if v >= 0 else "right", fontsize=9)
+                ax.text(v + (pad if v >= 0 else -pad), yi, f"{v:+.2f}", va="center", ha="left" if v >= 0 else "right", fontsize=9.5, fontweight="bold")
 
         for ax in axes_flat[n_feat:]:
             ax.axis("off")
 
-        fig.suptitle(f"Error Analysis by Feature Subgroup — {ds}", y=1.01)
+        fig.suptitle(f"Error Analysis by Feature Subgroup — {ds}", y=0.99)
+        if dropped_nan:
+            fig.text(
+                0.5,
+                0.01,
+                f"Omitted subgroups with n < 5 (undefined Spearman): {', '.join(dropped_nan)}",
+                ha="center",
+                fontsize=9.5,
+                style="italic",
+                color="#475569",
+            )
+        fig.subplots_adjust(wspace=0.68, hspace=0.52, top=0.90, bottom=0.09)
         fname = f"fig6_error_subgroups_{ds.replace('-', '_')}"
         save_fig(fig, figures_dir, fname)
         generated.append(fname)

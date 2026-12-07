@@ -1,6 +1,6 @@
 # Token Prepending — Đồ án NLP (CS221)
 
-Đồ án triển khai, tái lập (Reproduction) và mở rộng đánh giá (External Evaluation) cho bài báo **Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs** (Yuchen Fu et al., ACL 2025).
+Đồ án triển khai, tái lập (Reproduction), mở rộng đánh giá (External Evaluation) và phân tích sâu (Ablation, Statistical Significance, Error Analysis) cho bài báo **Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs** (Yuchen Fu et al., ACL 2025).
 
 ## 1. Tài nguyên & Tham chiếu (Links & References)
 
@@ -19,7 +19,7 @@
 ### Thư viện sử dụng
 - **Core DL / LLM:** `torch` (CUDA), `transformers==4.46.3`, `accelerate`, `sentencepiece`
 - **Data & Evaluation:** `datasets`, `scipy`, `scikit-learn`, `numpy`, `pandas`
-- **CLI / Logging:** `pyyaml`, `prettytable`, `colorama`, `tqdm`
+- **Visualization & CLI:** `matplotlib`, `pymupdf`, `pyyaml`, `prettytable`, `colorama`, `tqdm`, `filelock`
 
 ---
 
@@ -32,10 +32,13 @@
 | [`config.yaml`](config.yaml) | Cấu hình tham số mẫu cho từng backbone. |
 | [`scripts/eval_external.py`](scripts/eval_external.py) | Mã hoá cặp câu, tính Spearman × 100, lưu metadata và hỗ trợ `--matrix` / `--resume` cho External Evaluation. |
 | [`scripts/check_datasets.py`](scripts/check_datasets.py) | Kiểm tra schema, nhãn, phân phối điểm, độ dài câu, cặp trùng và overlap với SentEval STS. |
-| [`notebooks/run_reproduce.ipynb`](notebooks/run_reproduce.ipynb) | Notebook Colab/Kaggle chạy Reproduction 7 bộ STS và đối chiếu với Table 2 của paper. |
-| [`notebooks/external_evaluation.ipynb`](notebooks/external_evaluation.ipynb) | Notebook Kaggle chạy Dataset Audit và ma trận External Evaluation (12 cấu hình). |
-| [`results/sts_reproduce.txt`](results/sts_reproduce.txt) | Kết quả Reproduction chính thức trên 7 bộ STS (`Qwen2-7B`, `seed=3407`). |
-| [`results/external_evaluation/`](results/external_evaluation/) | Bốn tệp minh chứng từ lần chạy full External Evaluation trên Kaggle 2×T4 (`external_full.csv`, `summary_full.json`, `dataset_audit.json`, `evaluation_full.log`). |
+| [`scripts/build_readme_pdf.py`](scripts/build_readme_pdf.py) | Script xuất `README.md` sang bản PDF nộp bài (`docs/README_Token_Prepending.pdf`). |
+| [`analysis/`](analysis/) | Suite phân tích: Ablation 2×2, quét `k`/`M`/`start`, Paired Bootstrap 95% CI, Error Analysis, biểu đồ (`analysis/figures/`) và bảng số liệu (`analysis/tables/`). |
+| [`notebooks/run_reproduce.ipynb`](notebooks/run_reproduce.ipynb) | Notebook Colab/Kaggle chạy Reproduction 7 bộ STS và đối chiếu Table 2 của paper. |
+| [`notebooks/external_evaluation.ipynb`](notebooks/external_evaluation.ipynb) | Notebook Kaggle chạy Dataset Audit và ma trận External Evaluation. |
+| [`analysis/kaggle_analysis.ipynb`](analysis/kaggle_analysis.ipynb) | Notebook Kaggle 2×T4 chạy toàn bộ pipeline Ablation, Bootstrap và Error Analysis. |
+| [`results/sts_reproduce.txt`](results/sts_reproduce.txt) | Kết quả Reproduction gốc từ `evaluate.py` trên 7 bộ STS (`Qwen2-7B`, `seed=3407`). |
+| [`results/external_evaluation/`](results/external_evaluation/) | Minh chứng chạy External Evaluation (`external_full.csv`, `summary_full.json`, `dataset_audit.json`, `evaluation_full.log`). |
 
 ---
 
@@ -47,10 +50,10 @@
 ```bash
 git clone https://github.com/lmhoang06/token_prepending.git
 cd token_prepending
-pip install -q transformers==4.46.3 accelerate prettytable colorama pyyaml scipy scikit-learn tqdm datasets sentencepiece
+pip install -q transformers==4.46.3 accelerate prettytable colorama pyyaml scipy scikit-learn tqdm datasets sentencepiece matplotlib filelock
 ```
 
-### Bước 2: Tải dữ liệu SentEval (cho phần Reproduction)
+### Bước 2: Tải dữ liệu SentEval (cho phần Reproduction & Ablation)
 ```bash
 cd SentEval/data/downstream
 bash download_dataset.sh
@@ -64,7 +67,7 @@ python evaluate.py --model_name_or_path Qwen/Qwen2-7B --task_set sts --mode test
   --prompt_method cot --use_which_plan vanilla --output_layer -1 \
   --torch_dtype float16 --seed 3407 --results_file results/sts_reproduce.txt
 
-# Token Prepending + Early-Exit (k in [1, 6), output_layer = -2)
+# Token Prepending + Early-Exit (0-based [1, 6), output_layer = -2 / L27)
 python evaluate.py --model_name_or_path Qwen/Qwen2-7B --task_set sts --mode test \
   --prompt_method cot --use_which_plan tp --output_layer -2 \
   --tp_starting_index 1 --tp_exiting_index 6 \
@@ -83,52 +86,68 @@ python scripts/eval_external.py --dataset SemRel/SemRel2024 --matrix --resume \
 ```
 Hoặc mở [`notebooks/external_evaluation.ipynb`](notebooks/external_evaluation.ipynb) trên Kaggle (GPU T4 × 2).
 
+### Bước 5: Chạy Ablation Study, Bootstrap & Error Analysis (`analysis/`)
+```bash
+# Chạy sanity check + 2x2 ablation (cot & prompteol) + bootstrap + error analysis + vẽ biểu đồ
+bash analysis/run_all.sh
+# Hoặc chạy từng bước riêng lẻ:
+python -m analysis.ablation --mode sanity_check --batch_size 16 --seed 3407 --resume
+python -m analysis.ablation --mode core_2x2 --prompts cot prompteol --batch_size 16 --seed 3407 --resume
+python -m analysis.stats && python -m analysis.error_analysis && python -m analysis.plots
+```
+Chi tiết thêm xem tại [`analysis/README.md`](analysis/README.md) và [`analysis/kaggle_analysis.ipynb`](analysis/kaggle_analysis.ipynb).
+
 ---
 
 ## 4. Định dạng Dữ liệu Đầu vào & Đầu ra (Input / Output Format)
 
 ### Input Format
-1. **Reproduction (SentEval STS):** Đọc từ `SentEval/data/downstream/STS/` gồm cặp file cho mỗi task:
-   - `STS.input.<task>.txt`: mỗi dòng là 2 câu cách nhau bởi Tab (`sentence1\tsentence2`).
-   - `STS.gs.<task>.txt`: mỗi dòng là 1 số thực (điểm tương đồng ngữ nghĩa chuẩn).
-2. **External Evaluation (`scripts/eval_external.py`):** Tải từ HuggingFace dataset (`STS22-en`, `SemRel-eng`, `STS17-en`) với 2 cột câu (`sentence1`, `sentence2`) và cột điểm (`score` hoặc `label`).
+1. **Reproduction (SentEval STS):** Thư mục `SentEval/data/downstream/STS/` gồm cặp file cho mỗi task:
+   - `STS.input.<task>.txt`: mỗi dòng gồm 2 câu cách nhau bởi Tab (`sentence1\tsentence2`).
+   - `STS.gs.<task>.txt`: mỗi dòng gồm 1 số thực (điểm tương đồng ngữ nghĩa chuẩn).
+2. **External Evaluation (`scripts/eval_external.py`):** Tải từ HuggingFace (`STS22-en`, `SemRel-eng`, `STS17-en`) gồm 2 cột câu (`sentence1`, `sentence2`) và cột điểm (`score` hoặc `label`).
 3. **Prompt chuẩn hoá đầu vào model (`Pretended CoT`):**
    - Vanilla: `After thinking step by step , this sentence : "<sent>" means in one word:"`
    - TP: `After thinking step by step , this sentence : <PST> "<sent>" means in one word:"`
 
 ### Output Format
-1. **Reproduction ([`results/sts_reproduce.txt`](results/sts_reproduce.txt)):** File text phân tách bằng khoảng trắng, mỗi dòng gồm 11 trường:
+1. **Reproduction ([`results/sts_reproduce.txt`](results/sts_reproduce.txt)):** File text cách nhau bằng dấu cách gồm 11 trường:
    `<model_name> <coeff> <tp_start> <STS12> <STS13> <STS14> <STS15> <STS16> <STS-B> <SICK-R> <Avg.>`
-2. **External Evaluation ([`external_full.csv`](results/external_evaluation/external_full.csv)):** CSV gồm các trường cấu hình, hash kiểm chứng và kết quả:
+2. **External Evaluation ([`external_full.csv`](results/external_evaluation/external_full.csv)):** CSV gồm thông tin cấu hình, hash kiểm chứng và điểm:
    `run_id, model, model_revision, ..., dataset_name, plan, prompt, output_layer, tp_start, tp_exit, dtype, seed, pst_init, max_length, batch_size, n, sample_sha256, git_commit, code_sha256, runtime, device_map, spearman_x100`.
+3. **Ablation & Analysis ([`analysis/tables/`](analysis/tables/)):** Các file `.csv`/`.md` (`ablation_2x2_sts.csv`, `sanity_check.csv`, `stats_significance.csv`, `error_subgroups_*.csv`) và biểu đồ `.png`/`.pdf` trong [`analysis/figures/`](analysis/figures/).
 
 ---
 
-## 5. Kết quả thực nghiệm chính (`Qwen/Qwen2-7B`, Pretended CoT, FP16, `seed=3407`)
+## 5. Kết quả thực nghiệm chính (`Qwen/Qwen2-7B`, FP16, `seed=3407`)
 
-### 5.1 Reproduction trên 7 bộ STS (so với Table 2 của paper)
+### 5.1 Reproduction trên 7 bộ STS (Pretended CoT, so với Table 2 của paper)
 
 | Cấu hình | STS12 | STS13 | STS14 | STS15 | STS16 | STS-B | SICK-R | **Avg.** |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Paper Vanilla (Table 2) | 61.64 | 78.24 | 70.14 | 74.44 | 76.63 | 76.22 | 73.30 | **72.94** |
-| **Reproduce Vanilla** | 62.77 | 78.78 | 68.76 | 76.83 | 77.50 | 74.36 | 72.53 | **73.08** |
-| Paper TP (Table 2) | 65.02 | 79.50 | 71.64 | 77.94 | 79.15 | 78.47 | 74.05 | **75.11** |
-| **Reproduce TP** | 65.00 | 79.56 | 71.77 | 78.04 | 79.18 | 78.52 | 74.17 | **75.18** |
+| Paper Vanilla L27 (`-2`, Table 2) | 61.64 | 78.24 | 70.14 | 74.44 | 76.63 | 76.22 | 73.30 | **72.94** |
+| **Nhóm Vanilla L27 (`-2`)** | 61.66 | 78.24 | 70.13 | 74.44 | 76.61 | 76.21 | 73.31 | **72.94** |
+| Paper TP L27 (`-2`, Table 2) | 65.02 | 79.50 | 71.64 | 77.94 | 79.15 | 78.47 | 74.05 | **75.11** |
+| **Nhóm TP L27 (`-2`, cached)** | 65.07 | 79.55 | 71.66 | 78.00 | 79.15 | 78.48 | 74.10 | **75.14** |
+| Nhóm Vanilla L28 (`-1`, `sts_reproduce.txt`) | 62.77 | 78.78 | 68.76 | 76.83 | 77.50 | 74.36 | 72.53 | **73.08** |
+| Nhóm TP L27 (`-2`, `sts_reproduce.txt`) | 65.00 | 79.56 | 71.77 | 78.04 | 79.18 | 78.52 | 74.17 | **75.18** |
 
-> Kết quả TP tái lập khớp sát Table 2 của paper (`Avg. = 75.18` so với `75.11`, chênh lệch chỉ `+0.07`).
+> Baseline công bằng cùng tầng L27 (`72.94`) khớp tuyệt đối Table 2 của paper; TP L27 (`75.14` / `75.18`) khớp Table 2 (`75.11`) trong sai số `0.03–0.07` điểm (`ΔTP = +2.20`, bootstrap 95% CI > 0 trên 7/7 bộ).
 
-### 5.2 External Evaluation trên 3 dataset ngoài paper (3.047 cặp câu, Kaggle 2×T4)
+### 5.2 External Evaluation trên 3 dataset ngoài paper (Pretended CoT, Kaggle 2×T4)
 
-| Dataset | Số cặp | Vanilla (-1) | TP (-1) | Vanilla (-2) | TP (-2) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| STS22-en | 197 | 44.27 | 38.14 | 46.56 | 40.82 |
-| SemRel-eng | 2.600 | 78.66 | 78.77 | 79.26 | 79.69 |
-| STS17-en | 250 | 80.51 | 81.00 | 82.47 | 83.02 |
-| **Macro Average** | **3.047** | **67.82** | **65.97** | **69.43** | **67.85** |
+| Dataset | Số cặp | Vanilla (-1) | TP (-1) | Vanilla (-2) | TP (-2) | Bootstrap L27 (10k mẫu) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| SemRel-eng | 2.600 | 78.66 | 78.77 | 79.26 | 79.69 | `+0.43`, CI `[+0.07, +0.82]`, `p = 0.021` |
+| STS17-en | 250 | 80.51 | 81.00 | 82.47 | 83.02 | `+0.55`, CI `[-0.71, +1.95]`, `p = 0.416` |
+| STS22-en | 197 | *Đang kiểm chứng* | *Đang kiểm chứng* | *Đang kiểm chứng* | *Đang kiểm chứng* | 43.62% prompt bị cắt 512 token, nhạy tiền xử lý |
 
-- TP cải thiện **4/6** phép so sánh tại cùng output layer (`SemRel-eng`, `STS17-en`) và giảm trên `STS22-en` (nơi 171/392 prompt duy nhất = 43,62% bị truncation ở giới hạn 512 token).
-- Embedding ở layer áp chót (`-2`) cao hơn layer cuối (`-1`) trong cả **6/6** phép so sánh tương ứng.
-- Lưu ý: Chọn `-2` vẫn chạy forward qua đủ 28 decoder block (chưa đo tốc độ True Early-Exit).
+> **Lưu ý về `STS22-en`:** Do 171/392 prompt duy nhất (43,62%) vượt 512 token và rất nhạy với tiền xử lý whitespace/`\n\n` trước khi cắt, slide báo cáo chưa đưa số `STS22-en` vào kết luận chính và không tính Macro Average (dữ liệu thô vẫn lưu đầy đủ trong [`results/external_evaluation/external_full.csv`](results/external_evaluation/external_full.csv) và [`analysis/tables/stats_significance.csv`](analysis/tables/stats_significance.csv) để đối chiếu).
+
+### 5.3 Ablation Study & Error Analysis (`analysis/tables/`)
+- **2×2 Ablation (`PromptEOL`, `ablation_2x2_sts.csv`):** Vanilla L28 `71.86` → Vanilla L27 `72.74` → TP L28 `73.43` → **TP L27 `74.94`** (`ΔTP L27 = +2.20`).
+- **2×2 Ablation (`Pretended CoT`, `ablation_2x2_sts.csv`):** Vanilla L28 `73.07` → Vanilla L27 `72.94` → TP L28 `74.72` → **TP L27 `75.14`** (`ΔTP L27 = +2.20`).
+- **Error Analysis (`error_subgroups_{STS-B,SICK-R}.csv`):** Trên `STS-B`, TP cải thiện mạnh ở nhóm phủ định 1 vế (`+13.55`, `n=48`) và trùng từ cao (`+6.77`, `n=474`), nhưng trên `SICK-R` nhóm phủ định 1 vế giảm (`-1.05`, `n=1.004`).
 
 ---
 

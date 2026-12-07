@@ -157,3 +157,11 @@ results/
 !/results/external_evaluation/summary_full.json
 !/results/external_evaluation/dataset_audit.json
 !/results/external_evaluation/evaluation_full.log
+
+# Member D analysis cache & heavy intermediate artifacts
+analysis/cache/
+*.npz
+*.pt
+*.pth
+*.safetensors
+*.bin

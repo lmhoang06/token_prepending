@@ -1,6 +1,15 @@
 # Token Prepending — Đồ án NLP (CS221)
 
-Đồ án triển khai, tái lập (Reproduction), mở rộng đánh giá (External Evaluation) và phân tích sâu (Ablation, Statistical Significance, Error Analysis) cho bài báo **Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs** (Yuchen Fu et al., ACL 2025).
+Đồ án môn Xử lý Ngôn ngữ Tự nhiên (**CS221**) — Trường Đại học Công nghệ Thông tin, ĐHQG-HCM (**UIT – VNUHCM**): triển khai, tái lập (Reproduction), mở rộng đánh giá (External Evaluation) và phân tích sâu (Ablation, Statistical Significance, Error Analysis) cho bài báo **Token Prepending: A Training-Free Approach for Eliciting Better Sentence Embeddings from LLMs** (Yuchen Fu et al., ACL 2025).
+
+### Thành viên nhóm (UIT – VNUHCM)
+
+| MSSV | Họ và tên |
+| --- | --- |
+| 24520542 | Lê Minh Hoàng |
+| 24520576 | Tạ Quang Học |
+| 24520401 | Trần Ngọc Duy |
+| 24520133 | Từ Lê Tuấn Anh |
 
 ## 1. Tài nguyên & Tham chiếu (Links & References)
 
